@@ -4,6 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
+    "lan": "node scripts/lan.mjs",
     "build": "next build",
     "start": "next start",
     "lint": "tsc --noEmit",
