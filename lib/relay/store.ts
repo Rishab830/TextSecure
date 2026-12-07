@@ -1,9 +1,12 @@
 import type { WireEnvelope, WireFetchedBundle, WireStoredBundle } from "@/lib/protocol/wire";
+import { RelayError, transact } from "./storage";
+
+export { RelayError };
 
 /**
- * In-memory relay for Two-Device mode. It plays the untrusted server: it stores public prekey
- * bundles and forwards ciphertext. It never sees a private key or a plaintext. Everything is lost
- * when the dev server restarts, which is fine for a demo.
+ * Relay for Two-Device mode. It plays the untrusted server: it stores public prekey bundles and
+ * forwards ciphertext. It never sees a private key or a plaintext. Where the rooms are kept
+ * (memory or Redis) is decided in ./storage.
  */
 
 export type Role = "alice" | "bob";
@@ -13,29 +16,19 @@ export type ServerLogEntry = { seq: number; at: number; text: string; detail?: s
 
 type Member = { deviceId: string; lastSeen: number; fingerprint: string };
 
+/** Plain objects only: a room is stored as JSON. */
 type Room = {
   code: string;
-  createdAt: number;
-  touchedAt: number;
-  bundles: Map<Role, WireStoredBundle>;
-  members: Map<Role, Member>;
+  bundles: Partial<Record<Role, WireStoredBundle>>;
+  members: Partial<Record<Role, Member>>;
   messages: { seq: number; to: Role; envelope: WireEnvelope }[];
   log: ServerLogEntry[];
   nextSeq: number;
 };
 
-const ROOM_TTL_MS = 6 * 60 * 60 * 1000;
 const ONLINE_MS = 6000;
-
-// Survive dev-server hot reloads.
-const globalStore = globalThis as unknown as { __relayRooms?: Map<string, Room> };
-const rooms: Map<string, Room> = (globalStore.__relayRooms ??= new Map());
-
-export class RelayError extends Error {
-  constructor(message: string, public status = 400) {
-    super(message);
-  }
-}
+/** Polls arrive every second; saving "last seen" less often halves the database writes. */
+const HEARTBEAT_MS = 2000;
 
 export function normaliseCode(code: unknown): string {
   const value = String(code ?? "").trim().toUpperCase();
@@ -48,21 +41,11 @@ export function normaliseRole(role: unknown): Role {
   throw new RelayError("Role must be alice or bob.");
 }
 
-function sweep(now: number) {
-  for (const [code, room] of rooms) if (now - room.touchedAt > ROOM_TTL_MS) rooms.delete(code);
-}
+const emptyRoom = (code: string): Room => ({ code, bundles: {}, members: {}, messages: [], log: [], nextSeq: 1 });
 
-function room(code: string, create = false): Room {
-  const now = Date.now();
-  sweep(now);
-  let found = rooms.get(code);
-  if (!found && create) {
-    found = { code, createdAt: now, touchedAt: now, bundles: new Map(), members: new Map(), messages: [], log: [], nextSeq: 1 };
-    rooms.set(code, found);
-  }
-  if (!found) throw new RelayError("No chat with that code. Check the code, or start a new chat.", 404);
-  found.touchedAt = now;
-  return found;
+function existing(room: Room | null): Room {
+  if (!room) throw new RelayError("No chat with that code. Check the code, or start a new chat.", 404);
+  return room;
 }
 
 function note(target: Room, text: string, detail?: string) {
@@ -76,46 +59,56 @@ const short = (value: string, head = 14) => (value.length > head + 6 ? `${value.
 
 /** A device joins (or rejoins after a refresh) and uploads its public prekey bundle. */
 export function publish(code: string, role: Role, deviceId: string, fingerprint: string, bundle: WireStoredBundle) {
-  const target = room(code, true);
-  const previous = target.members.get(role);
-  target.members.set(role, { deviceId, lastSeen: Date.now(), fingerprint });
-  target.bundles.set(role, { ...bundle, owner: role });
-  // Messages queued for the old device can never be read by the new one.
-  if (previous && previous.deviceId !== deviceId) target.messages = target.messages.filter((m) => m.to !== role);
-  note(
-    target,
-    previous && previous.deviceId !== deviceId
-      ? `${NAME[role]} came back on a new device and uploaded NEW public keys`
-      : `${NAME[role]} uploaded public keys: identity key, signed prekey, ${bundle.oneTimePreKeys.length} one-time prekeys`,
-    `identity fingerprint ${fingerprint}`
-  );
+  return transact<Room, void>(code, (stored) => {
+    const target = stored ?? emptyRoom(code);
+    const previous = target.members[role];
+    target.members[role] = { deviceId, lastSeen: Date.now(), fingerprint };
+    target.bundles[role] = { ...bundle, owner: role };
+    // Messages queued for the old device can never be read by the new one.
+    if (previous && previous.deviceId !== deviceId) target.messages = target.messages.filter((m) => m.to !== role);
+    note(
+      target,
+      previous && previous.deviceId !== deviceId
+        ? `${NAME[role]} came back on a new device and uploaded NEW public keys`
+        : `${NAME[role]} uploaded public keys: identity key, signed prekey, ${bundle.oneTimePreKeys.length} one-time prekeys`,
+      `identity fingerprint ${fingerprint}`
+    );
+    return { result: undefined, save: target };
+  });
 }
 
 /** Hands out the peer's bundle with ONE one-time prekey, which is then removed from the server. */
-export function fetchBundle(code: string, role: Role, user: Role): WireFetchedBundle {
-  const target = room(code);
-  const stored = target.bundles.get(user);
-  if (!stored) throw new RelayError(`${NAME[user]} hasn't opened the chat yet, so the server has no keys for them.`, 409);
-  const oneTimePreKey = stored.oneTimePreKeys.shift() ?? null;
-  note(
-    target,
-    `${NAME[role]} asked for ${NAME[user]}'s keys; server handed out ${oneTimePreKey ? `one-time prekey #${oneTimePreKey.id} and deleted its copy` : "no one-time prekey (none left)"}`,
-    `${stored.oneTimePreKeys.length} one-time prekeys left for ${NAME[user]}`
-  );
-  return { owner: stored.owner, identity: stored.identity, signedPreKey: stored.signedPreKey, oneTimePreKey };
+export function fetchBundle(code: string, role: Role, user: Role): Promise<WireFetchedBundle> {
+  return transact<Room, WireFetchedBundle>(code, (found) => {
+    const target = existing(found);
+    const stored = target.bundles[user];
+    if (!stored) throw new RelayError(`${NAME[user]} hasn't opened the chat yet, so the server has no keys for them.`, 409);
+    const oneTimePreKey = stored.oneTimePreKeys.shift() ?? null;
+    note(
+      target,
+      `${NAME[role]} asked for ${NAME[user]}'s keys; server handed out ${oneTimePreKey ? `one-time prekey #${oneTimePreKey.id} and deleted its copy` : "no one-time prekey (none left)"}`,
+      `${stored.oneTimePreKeys.length} one-time prekeys left for ${NAME[user]}`
+    );
+    return {
+      result: { owner: stored.owner, identity: stored.identity, signedPreKey: stored.signedPreKey, oneTimePreKey },
+      save: target
+    };
+  });
 }
 
-export function post(code: string, role: Role, envelope: WireEnvelope) {
-  const target = room(code);
-  const to: Role = role === "alice" ? "bob" : "alice";
-  const seq = target.nextSeq++;
-  target.messages.push({ seq, to, envelope: { ...envelope, from: role, to } });
-  note(
-    target,
-    `Forwarded a ${base64Length(envelope.ciphertext)}-byte locked message from ${NAME[role]} to ${NAME[to]}${envelope.preKey ? " (with key-setup info attached)" : ""}`,
-    short(envelope.ciphertext, 28)
-  );
-  return seq;
+export function post(code: string, role: Role, envelope: WireEnvelope): Promise<number> {
+  return transact<Room, number>(code, (found) => {
+    const target = existing(found);
+    const to: Role = role === "alice" ? "bob" : "alice";
+    const seq = target.nextSeq++;
+    target.messages.push({ seq, to, envelope: { ...envelope, from: role, to } });
+    note(
+      target,
+      `Forwarded a ${base64Length(envelope.ciphertext)}-byte locked message from ${NAME[role]} to ${NAME[to]}${envelope.preKey ? " (with key-setup info attached)" : ""}`,
+      short(envelope.ciphertext, 28)
+    );
+    return { result: seq, save: target };
+  });
 }
 
 export type PollResult = {
@@ -127,38 +120,55 @@ export type PollResult = {
 };
 
 /** Called about once a second by each device: returns new mail and who is online. */
-export function poll(code: string, role: Role, deviceId: string, after: number): PollResult {
-  const target = room(code);
-  const now = Date.now();
-  const me = target.members.get(role);
-  const replaced = Boolean(me && me.deviceId !== deviceId);
-  if (me && !replaced) me.lastSeen = now;
-  const peerRole: Role = role === "alice" ? "bob" : "alice";
-  const peer = target.members.get(peerRole);
-  const messages = replaced
-    ? []
-    : target.messages.filter((m) => m.to === role && m.seq > after).map(({ seq, envelope }) => ({ seq, envelope }));
-  // Delivered mail is dropped from the server, as a real relay would.
-  if (!replaced && after > 0) target.messages = target.messages.filter((m) => !(m.to === role && m.seq <= after));
-  return {
-    room: target.code,
-    you: { replaced },
-    peer: {
-      joined: Boolean(peer),
-      online: Boolean(peer && now - peer.lastSeen < ONLINE_MS),
-      deviceId: peer?.deviceId ?? null,
-      oneTimePreKeysLeft: target.bundles.get(peerRole)?.oneTimePreKeys.length ?? 0
-    },
-    messages,
-    serverLog: target.log.slice(-25)
-  };
+export function poll(code: string, role: Role, deviceId: string, after: number): Promise<PollResult> {
+  return transact<Room, PollResult>(code, (found) => {
+    const target = existing(found);
+    const now = Date.now();
+    let changed = false;
+    const me = target.members[role];
+    const replaced = Boolean(me && me.deviceId !== deviceId);
+    if (me && !replaced && now - me.lastSeen >= HEARTBEAT_MS) {
+      me.lastSeen = now;
+      changed = true;
+    }
+    const peerRole: Role = role === "alice" ? "bob" : "alice";
+    const peer = target.members[peerRole];
+    const messages = replaced
+      ? []
+      : target.messages.filter((m) => m.to === role && m.seq > after).map(({ seq, envelope }) => ({ seq, envelope }));
+    // Delivered mail is dropped from the server, as a real relay would.
+    if (!replaced && after > 0) {
+      const waiting = target.messages.filter((m) => !(m.to === role && m.seq <= after));
+      if (waiting.length !== target.messages.length) {
+        target.messages = waiting;
+        changed = true;
+      }
+    }
+    return {
+      result: {
+        room: target.code,
+        you: { replaced },
+        peer: {
+          joined: Boolean(peer),
+          online: Boolean(peer && now - peer.lastSeen < ONLINE_MS),
+          deviceId: peer?.deviceId ?? null,
+          oneTimePreKeysLeft: target.bundles[peerRole]?.oneTimePreKeys.length ?? 0
+        },
+        messages,
+        serverLog: target.log.slice(-25)
+      },
+      save: changed ? target : undefined
+    };
+  });
 }
 
-export function roleStatus(code: string): Record<Role, boolean> {
-  const target = rooms.get(code);
-  const now = Date.now();
-  return {
-    alice: Boolean(target?.members.get("alice") && now - target.members.get("alice")!.lastSeen < ONLINE_MS),
-    bob: Boolean(target?.members.get("bob") && now - target.members.get("bob")!.lastSeen < ONLINE_MS)
-  };
+export function roleStatus(code: string): Promise<Record<Role, boolean>> {
+  return transact<Room, Record<Role, boolean>>(code, (target) => {
+    const now = Date.now();
+    const online = (role: Role) => {
+      const member = target?.members[role];
+      return Boolean(member && now - member.lastSeen < ONLINE_MS);
+    };
+    return { result: { alice: online("alice"), bob: online("bob") } };
+  });
 }

@@ -74,6 +74,16 @@ This prints `https://<your-ip>:3443` addresses. Open one on both devices. Browse
 
 Next.js allows one dev server per project folder, so stop `npm run dev` before running `npm run lan`. If the other device can't connect, check that both are on the same network and that no firewall blocks port 3443.
 
+### Deploying to Vercel
+
+Chat Mode and Key Gen run entirely in the browser. Two Devices needs a shared database, because Vercel can answer each request from a different instance.
+
+1. Import the repository into Vercel (or run `npx vercel`).
+2. In the project's **Storage** tab, add **Upstash Redis** from the Marketplace and connect it to the project. This sets `KV_REST_API_URL` and `KV_REST_API_TOKEN`.
+3. Redeploy, so the new variables take effect.
+
+`UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` work too. Without either pair the relay uses memory, which is what `npm run dev` and `npm run lan` do. Rooms expire after 6 hours of inactivity. Each open chat tab polls once a second and uses database commands while it does, so close tabs when you're done.
+
 ## Scripts
 
 ```bash
@@ -115,7 +125,8 @@ The test suite (`tests/protocol.test.ts`) covers the PLAN.md test plan and more:
 |   |-- wire.ts              # JSON encoding of bundles and envelopes for the relay
 |   |-- walkthrough.ts       # Runs the protocol once for Key Gen mode
 |   `-- trace.ts             # Trace and key-event types
-|-- lib/relay/store.ts       # In-memory relay: bundles, mailboxes, server log
+|-- lib/relay/store.ts       # Relay logic: bundles, mailboxes, server log
+|-- lib/relay/storage.ts     # Where rooms are kept: memory, or Upstash Redis
 |-- app/api/relay/route.ts   # Relay HTTP API used by Two Devices
 |-- scripts/lan.mjs          # Self-signed cert + HTTPS dev server for the LAN
 |-- tests/protocol.test.ts
@@ -140,7 +151,7 @@ The test suite (`tests/protocol.test.ts`) covers the PLAN.md test plan and more:
 
 ## Limitations and future work
 
-- Keys live in memory: reloading a page creates a new device. The relay is in memory too and forgets everything when the server restarts. There's no account system or persistent key store.
+- Keys live in memory: reloading a page creates a new device. Run locally, the relay is in memory too and forgets everything when the server restarts. There's no account system or persistent key store.
 - Two Devices uses polling (once a second), and only Alice can send the first message, which avoids two simultaneous handshakes.
 - Private keys are created extractable only so the UI can preview what gets erased; "erasure" drops references and zeroes buffers, which JavaScript can't strictly guarantee.
 - P-256 rather than X25519/Ed25519, so it is not wire-compatible with Signal.
