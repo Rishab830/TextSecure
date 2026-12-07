@@ -1,0 +1,500 @@
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+% The preceding line is only needed to identify funding in the first footnote. If that is unneeded, please comment it out.
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{algorithmic}
+\usepackage{float}
+\usepackage[T1]{fontenc}
+\usepackage{graphicx}
+\usepackage{textcomp}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{listings}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,calc,fit,shapes.misc}
+\tikzset{
+  >={Stealth[length=2mm]},
+  blk/.style={draw, rounded corners=2pt, align=center, font=\footnotesize, minimum height=6mm, inner sep=2pt},
+  stage/.style={blk, fill=blue!12, draw=blue!60!black, minimum width=30mm, font=\footnotesize\bfseries},
+  res/.style={blk, fill=green!8, draw=green!45!black, minimum width=17mm, font=\scriptsize},
+  how/.style={blk, fill=gray!10, draw=gray!60, minimum width=17mm, font=\scriptsize},
+  alice/.style={blk, fill=blue!8, draw=blue!60!black},
+  bob/.style={blk, fill=green!10, draw=green!45!black},
+  srv/.style={blk, fill=gray!12, draw=gray!60!black},
+  keyn/.style={blk, fill=yellow!20, draw=orange!70!black},
+  lbl/.style={font=\scriptsize, fill=white, inner sep=1pt},
+}
+\definecolor{mygreen}{rgb}{0,0.5,0}
+\definecolor{mymauve}{rgb}{0.58,0,0.82}
+\lstset{
+  backgroundcolor=\color{white},
+  basicstyle=\footnotesize\ttfamily,
+  breakatwhitespace=false,
+  breaklines=true,
+  captionpos=b,
+  commentstyle=\color{mygreen},
+  escapeinside={\%*}{*)},
+  extendedchars=true,
+  frame=single,
+  keepspaces=true,
+  keywordstyle=\color{blue},
+  language=Java,
+  morekeywords={async,await,const,let,function,export},
+  numbers=none,
+  rulecolor=\color{black},
+  showspaces=false,
+  showstringspaces=false,
+  showtabs=false,
+  stringstyle=\color{mymauve},
+  tabsize=2
+}
+\def\BibTeX{{\rm B\kern-.05em{\sc i\kern-.025em b}\kern-.08em
+    T\kern-.1667em\lower.7ex\hbox{E}\kern-.125emX}}
+
+% Lets the author block wrap onto a second row.
+\makeatletter
+\newcommand{\linebreakand}{%
+  \end{@IEEEauthorhalign}
+  \hfill\mbox{}\par
+  \mbox{}\hfill\begin{@IEEEauthorhalign}
+}
+\makeatother
+
+\begin{document}
+
+\title{Cipher in Motion: An Interactive Browser-Based X3DH and Double Ratchet Messenger for Demonstrating Forward Secrecy}
+
+\author{
+  \IEEEauthorblockN{Praanesh Balakrishnan Nair}
+  \IEEEauthorblockA{
+    \textit{Dept. of Computer Science}\\
+    \textit{and Engineering}\\
+    \textit{Amrita School of Computing}\\
+    \textit{Amrita Vishwa Vidyapeetham}\\
+    Bengaluru, India\\
+    bl.en.u4aie23123@bl.students.amrita.edu
+  }
+  \and
+  \IEEEauthorblockN{Varun Adhitya G B}
+  \IEEEauthorblockA{
+    \textit{Dept. of Computer Science}\\
+    \textit{and Engineering}\\
+    \textit{Amrita School of Computing}\\
+    \textit{Amrita Vishwa Vidyapeetham}\\
+    Bengaluru, India\\
+    bl.en.u4aie23135@bl.students.amrita.edu
+  }
+  \and
+  \IEEEauthorblockN{Rishab Ramesh Nair}
+  \IEEEauthorblockA{
+    \textit{Dept. of Computer Science}\\
+    \textit{and Engineering}\\
+    \textit{Amrita School of Computing}\\
+    \textit{Amrita Vishwa Vidyapeetham}\\
+    Bengaluru, India\\
+    bl.en.u4aie23126@bl.students.amrita.edu
+  }
+  \linebreakand
+  \IEEEauthorblockN{Sanjushree Rajan}
+  \IEEEauthorblockA{
+    \textit{Dept. of Computer Science}\\
+    \textit{and Engineering}\\
+    \textit{Amrita School of Computing}\\
+    \textit{Amrita Vishwa Vidyapeetham}\\
+    Bengaluru, India\\
+    bl.en.u4aie23130@bl.students.amrita.edu
+  }
+  \and
+  \IEEEauthorblockN{Penki Lavanya}
+  \IEEEauthorblockA{
+    \textit{Assistant Professor (OC)}\\
+    \textit{Amrita School of Computing}\\
+    \textit{Amrita Vishwa Vidyapeetham}\\
+    Bengaluru, India\\
+    p\_lavanya@blr.amrita.edu
+  }
+}
+
+\maketitle
+
+\begin{abstract}
+End-to-end encrypted messengers such as Signal promise that a message stays private even if a device is later compromised, a property known as forward secrecy. The protocols that deliver this guarantee, X3DH and the Double Ratchet, are well specified but hard to observe: keys are created, combined and erased inside the client with nothing visible to the user. This paper presents \emph{Cipher in Motion}, an educational secure-messaging prototype that implements a complete X3DH handshake and Double Ratchet in the browser using only the standard Web Crypto API, and exposes every step of them. The design is derived from a survey of eleven papers, from the formal analysis of TextSecure to recent systematic reviews, and each finding is mapped to a concrete mechanism: signed prekeys for asynchronous authenticated key agreement, identity-bound associated data against unknown key-share attacks, trust-on-first-use with safety numbers, single-use message keys with erasure, a skipped-key store for late messages, and length padding against traffic analysis. The application provides a two-party chat with an attack lab (malicious key server, legitimate key change, device seizure), a real two-device mode over a relay that only sees ciphertext, and a 22-step protocol trace. A test suite of 19 cases verifies tamper rejection, replay protection, out-of-order delivery, forward secrecy and post-compromise healing. Measurements show that a full handshake costs under 2\,ms and a steady-state message about 0.23\,ms, so the security properties come at negligible computational cost.
+\end{abstract}
+
+\begin{IEEEkeywords}
+secure messaging, forward secrecy, post-compromise security, X3DH, Double Ratchet, Signal protocol, end-to-end encryption, Web Crypto API
+\end{IEEEkeywords}
+
+\section{Introduction}%
+\label{sec:intro}
+
+Instant messaging carries a large share of personal and professional communication, and end-to-end encryption (E2EE) has become the expected baseline for it. Encryption alone, however, does not answer a more practical question: what happens when a key is stolen? If one long-term key protects every message, as in classic PGP, a single compromise exposes the entire history~\cite{b4}. \emph{Forward secrecy} limits this damage by ensuring that keys used for past messages cannot be recomputed from the current state, and \emph{post-compromise security} (or ``healing'') ensures that an attacker who copied a device's state is locked out again after fresh key material is exchanged.
+
+The Signal protocol achieves both through two components: the Extended Triple Diffie--Hellman (X3DH) handshake~\cite{b12}, which lets a sender start an authenticated session with a recipient who is offline, and the Double Ratchet~\cite{b13}, which derives a fresh key for every message and periodically mixes in new Diffie--Hellman (DH) secrets. Frosch et al.\ were the first to document and formally analyse the TextSecure precursor of this design~\cite{b1}, and Unger et al.'s systematisation of secure messaging identified the combination of a 3-DH handshake, prekeys and a ratchet as the best-balanced design available~\cite{b5}.
+
+These guarantees are difficult to teach and to verify because they are invisible. A user of a production messenger never sees a prekey being consumed, a message key being erased, or a ratchet step healing a compromised session. Simpler academic prototypes, on the other hand, often omit exactly the parts that make the protocol secure: SAKTI uses unauthenticated ephemeral ECDH and a custom cipher~\cite{b3}, and Shen's PGP-based design requires both parties to be online for the handshake~\cite{b4}.
+
+This work addresses that gap. Its contributions are:
+\begin{itemize}
+  \item A literature-driven design that maps the findings of eleven surveyed papers to specific protocol mechanisms (Section~\ref{sec:lit}).
+  \item A complete, standards-based implementation of X3DH and the Double Ratchet in TypeScript on the browser Web Crypto API, including identity certificates, one-time prekey consumption, skipped-message keys and transactional state updates (Section~\ref{sec:impl}).
+  \item An interactive application with three modes: a two-party chat with an attack lab, a two-device chat over an untrusted relay, and a step-by-step protocol trace (Section~\ref{sec:app}).
+  \item An evaluation consisting of a 19-case automated test suite covering the security properties and measurements of computational and bandwidth cost (Section~\ref{sec:results}).
+\end{itemize}
+
+\section{Literature Survey}%
+\label{sec:lit}
+
+\subsection{Protocol analyses and designs}
+Frosch et al.~\cite{b1} reverse-engineered TextSecure and proved its key exchange, key derivation and authenticated encryption secure individually. Their analysis also uncovered an unknown key-share (UKS) attack in which an adversary re-registers a victim's keys under its own identity, causing messages to be misattributed; the proposed fix is to bind both parties' identities into the authenticated data. Unger et al.~\cite{b5} compared trust-establishment, conversation-security and transport-privacy approaches and concluded that a layered design, trust-on-first-use (TOFU) with optional fingerprint verification and key-change warnings, is the most practical trust model.
+
+Shen~\cite{b4} wraps an ephemeral DH exchange inside PGP signatures so that the handshake is authenticated and past sessions survive a later PGP key leak, but the handshake requires both users to be online. SAKTI~\cite{b3} achieves forward secrecy with ephemeral ECDHE on secp256k1 but has no authentication, which the authors acknowledge leaves it open to man-in-the-middle (MITM) attacks, and it uses a custom block cipher. Adebayo~\cite{b11} describes an AES-GCM and ephemeral-DH implementation in the Java Cryptography Architecture and reports encryption costs below 5\,ms on desktop hardware.
+
+\subsection{Forward-secure encryption}
+Canetti, Halevi and Katz~\cite{b7} introduced forward-secure public-key encryption, in which the secret key evolves each time period and old keys are erased. A drawback is that messages arriving late, after the key has been updated, can no longer be decrypted. Green and Miers~\cite{b10} solve this with puncturable encryption, which revokes decryption ability for individual messages, and Wei et al.~\cite{b9} reduce its ciphertext to a constant size. These pairing-based schemes are expensive, but they motivate the need to handle late messages explicitly.
+
+\subsection{Surveys of deployed systems}
+Onik et al.~\cite{b8} and Afreen and Ivaturi~\cite{b6} review deployed messengers. Both identify Signal's X3DH and Double Ratchet as the reference design, note that some deployed systems (Threema's static keys, Telegram's non-default E2EE) offer weaker forward secrecy, and list post-quantum key exchange and MLS group messaging as future directions. Afzal et al.~\cite{b2} show that even with E2EE, packet sizes and timing reveal user activity on Signal, so encryption alone does not hide behaviour.
+
+\subsection{Design requirements}
+The survey yields the pipeline \emph{authenticate $\rightarrow$ establish keys offline $\rightarrow$ ratchet $\rightarrow$ encrypt $\rightarrow$ delete old key material}. Table~\ref{tab:map} lists how each finding is realised in this work, and Fig.~\ref{fig:pipeline} shows the resulting pipeline.
+
+\begin{figure*}[t]
+\centering
+\begin{tikzpicture}[node distance=4mm]
+\node[stage] (s1) {1. Authenticate};
+\node[stage, right=4mm of s1] (s2) {2. Establish key};
+\node[stage, right=4mm of s2] (s3) {3. Ratchet};
+\node[stage, right=4mm of s3] (s4) {4. Encrypt};
+\node[stage, right=4mm of s4] (s5) {5. Delete};
+\foreach \a/\b in {s1/s2,s2/s3,s3/s4,s4/s5} \draw[->, thick] (\a) -- (\b);
+\node[how, below=3mm of s1, text width=28mm] (h1) {identity keys, signed prekeys, TOFU, safety numbers};
+\node[how, below=3mm of s2, text width=28mm] (h2) {X3DH: 4 ECDH outputs\\+ HKDF-SHA256};
+\node[how, below=3mm of s3, text width=28mm] (h3) {HMAC chain per message;\\DH ratchet per reply};
+\node[how, below=3mm of s4, text width=28mm] (h4) {AES-256-GCM, both\\identities as AAD};
+\node[how, below=3mm of s5, text width=28mm] (h5) {erase message keys,\\$EK_A$, one-time prekeys};
+\node[res, below=2mm of h1, text width=28mm] {fingerprints\\\texttt{3DF0 78F5 \ldots}};
+\node[res, below=2mm of h2, text width=28mm] {shared key $SK$\\\texttt{+A7ij92+Bs\ldots}};
+\node[res, below=2mm of h3, text width=28mm] {message key $MK_0$\\(one per message)};
+\node[res, below=2mm of h4, text width=28mm] {80-byte ciphertext\\\texttt{gm7t4XE+2z\ldots}};
+\node[res, below=2mm of h5, text width=28mm] {nothing left on the\\device to steal};
+\end{tikzpicture}
+\caption{The five-stage pipeline derived from the survey. Grey: mechanism; green: what it produces for the running example (Alice sends ``Meet at the lab at 6.'' to an offline Bob). Values are short previews from a real run.}
+\label{fig:pipeline}
+\end{figure*}
+
+\begin{table}[t]
+\caption{Survey findings and the mechanisms that address them}
+\label{tab:map}
+\centering
+\footnotesize
+\begin{tabular}{>{\raggedright\arraybackslash}p{0.47\columnwidth}>{\raggedright\arraybackslash}p{0.43\columnwidth}}
+\toprule
+\textbf{Finding} & \textbf{Mechanism in this work} \\
+\midrule
+Handshake must work while the recipient is offline~\cite{b1,b4} & Prekey bundles on an untrusted server; X3DH \\
+Unauthenticated ephemeral DH allows MITM~\cite{b3} & Signed prekeys and identity certificates verified before any DH \\
+UKS attack via identity misbinding~\cite{b1} & Both identity fingerprints in the AEAD associated data \\
+Trust establishment is a separate problem~\cite{b5} & TOFU pinning, 60-digit safety numbers, blocking key-change warnings \\
+Ratcheting gives FS and healing~\cite{b6,b8} & Double Ratchet with per-message keys \\
+Old keys must be erased~\cite{b7} & Message, ephemeral and one-time prekeys erased after use \\
+Late messages break time-based erasure~\cite{b7,b10} & Skipped-key store bounded by \texttt{MAX\_SKIP} \\
+Metadata leaks through length~\cite{b2} & Optional padding to 64-byte blocks \\
+Avoid custom ciphers~\cite{b3,b11} & Web Crypto primitives only \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{System Design}%
+\label{sec:design}
+
+\subsection{Threat model}
+The adversary controls the network and the key-distribution server: it can read, delay, reorder, replay and modify any message, and it can substitute any user's public key bundle. It may also seize a device and copy its complete session state at some point in time. The goals are: (i) confidentiality and integrity of message content; (ii) detection of key substitution, immediately when a key was previously pinned and through safety-number comparison on first contact; (iii) forward secrecy, so that a seized state reveals no earlier delivered message; and (iv) post-compromise security, so that the attacker loses access after one round trip with fresh DH keys. Hiding metadata such as who talks to whom and when is out of scope; padding addresses only message length.
+
+\subsection{Cryptographic primitives}
+All primitives come from the W3C Web Crypto API~\cite{b14}. Because X25519 and Ed25519 are not available in every browser, the NIST P-256 curve is used for both ECDH and ECDSA. Table~\ref{tab:prims} summarises the choices.
+
+\begin{table}[t]
+\caption{Cryptographic building blocks}
+\label{tab:prims}
+\centering
+\footnotesize
+\begin{tabular}{>{\raggedright\arraybackslash}p{0.3\columnwidth}>{\raggedright\arraybackslash}p{0.6\columnwidth}}
+\toprule
+\textbf{Purpose} & \textbf{Primitive} \\
+\midrule
+Identity & ECDSA P-256 signing key that certifies an ECDH P-256 agreement key \\
+Fingerprint & SHA-256 over both identity public keys (128 bits shown) \\
+Safety number & SHA-256 over both fingerprints, 12 groups of 5 digits \\
+Handshake & X3DH: 4 ECDH outputs (3 without a one-time prekey) \\
+Root KDF ($\mathrm{KDF_{RK}}$) & HKDF-SHA256~\cite{b15} \\
+Chain KDF ($\mathrm{KDF_{CK}}$) & HMAC-SHA256 \\
+Message encryption & AES-256-GCM~\cite{b16}; key and IV derived from the message key \\
+Padding & ISO/IEC 7816-4 to 64-byte blocks \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Identity and prekeys}
+Web Crypto does not allow one P-256 key to be used for both signing and key agreement, so each identity consists of a signing pair $IK^{sig}$ and an agreement pair $IK$, with $IK$ signed by $IK^{sig}$. Without this certificate, a server could replace the agreement key while leaving the signing key and fingerprint unchanged. Each device uploads a bundle containing its public identity, a signed prekey $SPK$ with its signature, and a set of one-time prekeys $OPK$. The server hands out each one-time prekey at most once.
+
+\subsection{X3DH handshake}
+To start a session with Bob, Alice fetches his bundle and first verifies the identity certificate and the $SPK$ signature; any failure aborts before a DH is computed. She then generates an ephemeral key $EK_A$ and computes (Fig.~\ref{fig:x3dh})
+\begin{align}
+DH_1 &= DH(IK_A, SPK_B), \quad DH_2 = DH(EK_A, IK_B), \nonumber\\
+DH_3 &= DH(EK_A, SPK_B), \quad DH_4 = DH(EK_A, OPK_B), \nonumber\\
+SK &= \mathrm{HKDF}(F \,\|\, DH_1 \,\|\, \cdots \,\|\, DH_4),
+\end{align}
+where $F$ is 32 bytes of \texttt{0xFF} for domain separation~\cite{b12}. $DH_1$ and $DH_2$ authenticate the two parties and $DH_3$, $DH_4$ contribute fresh secrets. The DH outputs and $EK_A$'s private key are wiped immediately. The associated data $AD = \text{label} \,\|\, fp_A \,\|\, fp_B$ binds both identity fingerprints to every later message, which prevents the UKS attack of~\cite{b1}. Bob, on receiving the first message with its prekey header, computes the mirrored DH values and then deletes $OPK_B$, so a replay of the same initial message cannot rebuild the session.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}
+\node[alice, minimum width=17mm] (ika) at (0,0) {$IK_A$\\[-1pt]{\scriptsize identity}};
+\node[alice, minimum width=17mm] (eka) at (0,-2.2) {$EK_A$\\[-1pt]{\scriptsize ephemeral}};
+\node[bob, minimum width=17mm] (spk) at (5,0.2) {$SPK_B$\\[-1pt]{\scriptsize signed prekey}};
+\node[bob, minimum width=17mm] (ikb) at (5,-1.1) {$IK_B$\\[-1pt]{\scriptsize identity}};
+\node[bob, minimum width=17mm] (opk) at (5,-2.4) {$OPK_B$\\[-1pt]{\scriptsize one-time}};
+\node[font=\scriptsize\bfseries, above=1mm of ika] {Alice (private)};
+\node[font=\scriptsize\bfseries, above=1mm of spk] {Bob (public, from server)};
+\draw[orange!70!black, thick] (ika.east) -- node[lbl, pos=0.5] {$DH_1$} (spk.west);
+\draw[orange!70!black, thick] (eka.east) -- node[lbl, pos=0.72] {$DH_2$} (ikb.west);
+\draw[orange!70!black, thick] (eka.east) -- node[lbl, pos=0.45] {$DH_3$} (spk.west);
+\draw[orange!70!black, thick] (eka.east) -- node[lbl, pos=0.5] {$DH_4$} (opk.west);
+\node[keyn, below=6mm of $(eka)!0.5!(opk)$] (sk) {$SK=\mathrm{HKDF}(F\,\|\,DH_1\,\|\cdots\|\,DH_4)$};
+\draw[->] ($(eka)!0.5!(opk)+(0,-0.35)$) -- (sk);
+\end{tikzpicture}
+\caption{X3DH as computed by Alice. $DH_1$ and $DH_2$ authenticate the two parties; $DH_3$ and $DH_4$ add fresh secrets. Bob later computes the same four values with his private keys.}
+\label{fig:x3dh}
+\end{figure}
+
+\subsection{Double Ratchet}
+The ratchet follows the Signal specification~\cite{b13}. Each party holds a root key $RK$, sending and receiving chain keys $CK_s, CK_r$, and a ratchet key pair. For every message the chain advances one way:
+\begin{equation}
+MK = \mathrm{HMAC}(CK, 1), \quad CK' = \mathrm{HMAC}(CK, 2).
+\end{equation}
+Because HMAC cannot be inverted, a stolen $CK$ cannot reproduce earlier message keys. When a message arrives carrying a new remote ratchet public key, a DH ratchet step mixes a fresh DH output into the root key:
+\begin{equation}
+(RK', CK_r) = \mathrm{KDF_{RK}}(RK, DH(DH_s, DH_r)),
+\end{equation}
+after which a new key pair is generated and a new sending chain derived in the same way. The old ratchet private key is discarded. This step is what heals a compromised session. Fig.~\ref{fig:ratchet} shows both ratchets.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[node distance=3mm and 6mm]
+\node[keyn] (rk) {$RK$};
+\node[blk, fill=blue!8, right=6mm of rk] (kdf) {$\mathrm{KDF_{RK}}$};
+\node[blk, above=3mm of kdf, font=\scriptsize] (dh) {$DH(DH_s,DH_r)$\\from each reply};
+\draw[->] (dh) -- (kdf);
+\draw[->] (rk) -- (kdf);
+\node[keyn, right=6mm of kdf] (ck0) {$CK_0$};
+\node[keyn, right=9mm of ck0] (ck1) {$CK_1$};
+\node[keyn, right=9mm of ck1] (ck2) {$CK_2$};
+\draw[->] (kdf) -- (ck0);
+\draw[->] (ck0) -- node[above, font=\tiny] {HMAC(2)} (ck1);
+\draw[->] (ck1) -- node[above, font=\tiny] {HMAC(2)} (ck2);
+\foreach \c/\i in {ck0/0,ck1/1,ck2/2} {
+  \node[res, minimum width=9mm, below=6mm of \c] (mk\i) {$MK_\i$};
+  \draw[->] (\c) -- node[right, font=\tiny] {HMAC(1)} (mk\i);
+}
+\node[font=\scriptsize, below=1mm of mk1, align=center] {used once, then erased};
+\end{tikzpicture}
+\caption{The two ratchets. Every reply feeds a new DH output into the root key (DH ratchet); every message advances the chain one way with HMAC (symmetric ratchet).}
+\label{fig:ratchet}
+\end{figure}
+
+Each message key is expanded with HKDF into a 256-bit AES key and a 96-bit IV. Since each message key is used exactly once, a deterministic IV is safe. The AES-GCM associated data is $AD$ concatenated with the encoded header (ratchet public key, previous chain length $PN$, message number $N$, padding flag), so altering any header field invalidates the tag.
+
+\subsection{Late messages and transactional updates}
+If message $N$ arrives while $N-1$ is still in transit, the receiver advances its chain past the gap and stores the intermediate keys, indexed by ratchet key and message number. A stored key is used once and then erased. At most \texttt{MAX\_SKIP}~$=50$ keys are stored per gap, which prevents an attacker from forcing unbounded computation. This provides the practical behaviour that time-period-based erasure~\cite{b7} lacks, without the cost of puncturable encryption~\cite{b10}.
+
+Every encrypt and decrypt operation works on a copy of the session state and returns a new state only on success. A forged or corrupted message therefore raises an error without altering the session, so an attacker cannot desynchronise two parties by injecting garbage.
+
+\section{Implementation}%
+\label{sec:impl}
+
+The application is written in TypeScript with Next.js and React. All cryptographic code runs on the client; private keys never leave the browser. The protocol core consists of a primitives layer wrapping Web Crypto, an identity module, the X3DH module, the ratchet module, and a device module that holds a user's identity, prekeys, sessions and contact trust state. Fig.~\ref{fig:arch} shows the structure and Listing~\ref{lst:kdf} the chain step. Fig.~\ref{fig:seq} traces the running example end to end.
+
+\begin{lstlisting}[caption={Symmetric-key ratchet step ($\mathrm{KDF_{CK}}$)},label={lst:kdf}]
+export async function kdfChain(chainKey) {
+  const messageKey = await hmac(chainKey, Uint8Array.of(0x01));
+  const nextChain  = await hmac(chainKey, Uint8Array.of(0x02));
+  return [nextChain, messageKey];
+}
+\end{lstlisting}
+
+\subsection{Trust management}
+On first contact the device pins the peer's fingerprint (TOFU). If a later bundle or prekey message carries a different fingerprint, the contact is marked \emph{changed} and sending is blocked with an explicit error until the user accepts the new key. Both parties can display a 60-digit safety number computed from the two fingerprints in a fixed order, so the number is identical on both screens exactly when each holds the other's genuine key. Users may mark a contact as manually verified after comparing it.
+
+\subsection{Key erasure}
+Erasure in JavaScript is best-effort: the implementation drops references to private \texttt{CryptoKey} objects and zero-fills byte buffers holding DH outputs, chain-derived material and message keys. Every creation, skip and erasure is recorded in a per-session key log, which the interface displays so that users can watch keys disappear.
+
+\subsection{Relay server}
+For the two-device mode, a small HTTP relay implemented as a Next.js route stores public prekey bundles and forwards ciphertext envelopes between two roles in a room identified by a 4-letter code. Devices poll once per second. Since browsers enable Web Crypto only in secure contexts, a helper script generates a self-signed certificate for the host's LAN addresses and serves the application over HTTPS. The relay keeps a log of everything it receives, which the interface shows as ``What the server sees''.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[yscale=0.62]
+\foreach \x/\n/\s in {0/Alice/alice,3.9/Server/srv,7.8/Bob/bob} {
+  \node[\s, minimum width=13mm] at (\x/1.0,0.6) {\n};
+  \draw[gray, dashed] (\x/1.0,0.1) -- (\x/1.0,-9.6);
+}
+\def\msg#1#2#3#4{\draw[->, thick] (#1,#3) -- node[above, font=\scriptsize] {#4} (#2,#3);}
+\msg{7.8}{3.9}{-0.5}{1 upload bundle}
+\msg{3.9}{0}{-1.5}{2 fetch bundle ($OPK_B$\#1)}
+\node[alice, font=\scriptsize, anchor=west] at (0.1,-2.6) {3 verify sig, X3DH, $SK$, $MK_0$, encrypt};
+\msg{0}{3.9}{-3.9}{4 prekey hdr + hdr + 80 B ct}
+\node[srv, font=\scriptsize, anchor=west] at (4.0,-4.9) {Bob offline: stored};
+\msg{3.9}{7.8}{-6.0}{5 deliver when Bob is online}
+\node[bob, font=\scriptsize, anchor=east] at (7.7,-7.05) {6 X3DH, same $SK$, erase $OPK_B$, decrypt};
+\msg{7.8}{0}{-8.3}{7 ``On my way.'' with new ratchet key}
+\node[alice, font=\scriptsize, anchor=west] at (0.1,-9.25) {8 DH ratchet step, decrypt};
+\end{tikzpicture}
+\caption{Message flow for the running example. The server stores and forwards; it never holds a private key or plaintext.}
+\label{fig:seq}
+\end{figure}
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[node distance=1.2mm]
+\node[blk, minimum width=24mm, fill=white] (ui) {React UI (3 modes)};
+\node[blk, minimum width=24mm, below=of ui, font=\scriptsize\ttfamily] (d) {device.ts};
+\node[blk, minimum width=24mm, below=of d, font=\scriptsize\ttfamily] (r) {ratchet.ts};
+\node[blk, minimum width=24mm, below=of r, font=\scriptsize\ttfamily] (x) {x3dh.ts};
+\node[blk, minimum width=24mm, below=of x, font=\scriptsize\ttfamily] (i) {identity.ts};
+\node[blk, minimum width=24mm, below=of i, font=\scriptsize\ttfamily] (p) {primitives.ts};
+\node[blk, minimum width=24mm, below=of p, fill=yellow!15] (wc) {Web Crypto API};
+\node[draw=blue!60!black, rounded corners, fit=(ui)(wc), inner sep=2mm, label={[font=\scriptsize\bfseries]above:Device (browser)}] (dev) {};
+\node[srv, right=12mm of dev, text width=24mm, font=\scriptsize] (relay) {\textbf{Relay} \texttt{/api/relay}\\public bundles\\envelope mailboxes\\server log};
+\draw[<->, thick] (dev.east) -- node[above, font=\tiny, align=center] {HTTPS\\JSON} (relay.west);
+\node[font=\scriptsize, below=2mm of relay, text width=28mm, align=center] {sees only public keys and ciphertext};
+\end{tikzpicture}
+\caption{Architecture. All protocol code runs on the device; private keys never leave it. A second device connects to the same relay.}
+\label{fig:arch}
+\end{figure}
+
+\section{Application}%
+\label{sec:app}
+
+The interface offers three modes.
+
+\emph{Chat Mode} simulates Alice and Bob in one window, each with an independent device state. Alice can message Bob while he is offline; Bob rebuilds the session from the prekey header when he comes online. A message can be held in transit and delivered after later ones to exercise the skipped-key store, and padding can be toggled to compare ciphertext sizes. An attack lab provides three scenarios: (i) the server swaps Bob's bundle for Mallory's, which is blocked if Bob is pinned and otherwise accepted by TOFU but revealed by the safety-number mismatch; (ii) Bob reinstalls the app, a legitimate key change that triggers the same warning; and (iii) Bob's phone is seized, after which the attacker cannot read any previously delivered message, can read messages on the stolen chain, and is locked out after one round trip. A session inspector shows ratchet counters, key previews, stored skipped keys and the remaining one-time prekeys, and every action is explained in plain language.
+
+\emph{Two Devices} runs the same protocol between two physical devices on the same network. Each device generates and keeps its own keys, and the relay sees only public keys and ciphertext. Reloading a page produces a new identity, which the peer detects as a key change.
+
+\emph{Key Gen Process} runs the protocol once with fresh keys and presents it as a 22-step trace: identity generation, prekey signing and verification, the ephemeral key, the four DH outputs, HKDF, ratchet initialisation, encryption, Bob's side of X3DH, one-time prekey erasure, decryption and a DH ratchet step. It also includes four attacks that must fail (tampered signed prekey, flipped ciphertext bit, identity relabelling and replay of the first message), a forward-secrecy check against a seized device, and a padding observation. Each step lists its algorithm, inputs, outputs, verification, failure mode and the surveyed paper it comes from.
+
+\section{Results and Evaluation}%
+\label{sec:results}
+
+\subsection{Functional and security tests}
+The protocol is covered by an automated suite of 19 tests in 7 groups, run with the Node.js test runner. All 19 pass. Table~\ref{tab:tests} summarises what they verify.
+
+\begin{table}[t]
+\caption{Automated test coverage (19/19 passing)}
+\label{tab:tests}
+\centering
+\footnotesize
+\begin{tabular}{>{\raggedright\arraybackslash}p{0.22\columnwidth}>{\raggedright\arraybackslash}p{0.68\columnwidth}}
+\toprule
+\textbf{Group} & \textbf{Properties verified} \\
+\midrule
+Identity, prekeys (3) & Swapped agreement key rejected; tampered signed prekey rejected before any DH; safety numbers match on both sides and change with the key \\
+X3DH (2) & Both sides derive identical $SK$ and $AD$; one-time prekey consumed; fallback with no one-time prekey \\
+Double Ratchet (6) & Distinct KDF outputs; offline first message; new key per message and new ratchet key per round trip; tampered ciphertext, header or $AD$ rejected with state intact; out-of-order delivery; padding \\
+Compromise (1) & Seized state cannot read the past; healing after one round trip \\
+Trust (2) & Substitution caught by pinned fingerprint; first-contact MITM exposed only by safety number \\
+Walkthrough (1) & All trace steps run on real values; tamper and replay steps fail \\
+Relay (4) & End-to-end chat over JSON; relay log never contains plaintext; reload flagged as key change; one-time prekeys issued once \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Performance}
+Operation costs were measured over 200 independent sessions in Node.js~20 (which provides the same Web Crypto API) on an AMD Ryzen~7 7735HS laptop processor, after a warm-up phase. Table~\ref{tab:perf} reports medians and 95th percentiles. Establishing a session, including bundle verification, four DH computations, HKDF, ratchet initialisation and encryption of the first message, takes under 2\,ms, and a message on an existing chain about 0.23\,ms. A receive that triggers a DH ratchet step costs about 0.8\,ms because it includes a key-pair generation and two DH computations. These figures are well below the 5--12\,ms per-message AES-GCM costs reported for the JCA implementation in~\cite{b11}, and confirm that per-message key derivation and erasure impose no noticeable delay for interactive messaging.
+
+\begin{table}[t]
+\caption{Operation latency (200 sessions)}
+\label{tab:perf}
+\centering
+\footnotesize
+\begin{tabular}{lrr}
+\toprule
+\textbf{Operation} & \textbf{Median (ms)} & \textbf{p95 (ms)} \\
+\midrule
+Identity generation & 0.47 & 0.64 \\
+Device setup (identity, SPK, 5 OPKs) & 1.50 & 2.18 \\
+First send (X3DH + ratchet init + encrypt) & 1.79 & 2.69 \\
+First receive (X3DH response + decrypt) & 1.62 & 2.33 \\
+Receive with DH ratchet step & 0.82 & 1.04 \\
+Send on existing chain & 0.23 & 0.33 \\
+Receive on existing chain & 0.23 & 0.35 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Bandwidth and padding}
+The first message of a session carries the prekey header (sender identity, ephemeral key, prekey identifiers) and occupies 593 bytes on the wire for a 1-byte plaintext. Subsequent messages carry only the ratchet header (about 160 bytes) plus the ciphertext with its 16-byte GCM tag. Table~\ref{tab:pad} shows the effect of padding. Without padding the ciphertext length reveals the exact plaintext length; with padding, all messages of 0 to 63 bytes produce an identical 80-byte ciphertext, at the cost of up to 63 extra bytes. As Afzal et al.~\cite{b2} warn, this hides length only, not timing or message count.
+
+\begin{table}[t]
+\caption{Ciphertext size with and without padding (bytes)}
+\label{tab:pad}
+\centering
+\footnotesize
+\begin{tabular}{rrr}
+\toprule
+\textbf{Plaintext} & \textbf{Unpadded} & \textbf{Padded (64-B blocks)} \\
+\midrule
+1 & 17 & 80 \\
+10 & 26 & 80 \\
+50 & 66 & 80 \\
+63 & 79 & 80 \\
+64 & 80 & 144 \\
+100 & 116 & 144 \\
+200 & 216 & 272 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Compromise scenario}
+In the device-seizure experiment, the attacker receives a copy of Bob's full ratchet state. Every message Bob had already decrypted remains unreadable, because the corresponding message keys were erased and the chain keys cannot be run backwards. Messages sent on the still-current chains are readable. As soon as Bob replies with a new ratchet key and Alice responds, the root key absorbs a DH secret the attacker does not know, and all further messages are unreadable to the attacker. This reproduces the forward secrecy and post-compromise security properties described in~\cite{b5,b6}.
+
+\subsection{Limitations}
+The prototype is educational and has not been audited. State is held in memory only, so reloading creates a new device, and the relay also forgets everything on restart. P-256 is used in place of X25519/Ed25519, so it is not wire-compatible with Signal. JavaScript cannot guarantee that erased buffers leave no copies, and private keys are created as extractable so the interface can preview them. Signed prekeys are not rotated and one-time prekeys are not replenished. The two-device mode polls rather than pushing, and only the initiating role may send first to avoid simultaneous handshakes.
+
+\section{Conclusion and Future Work}%
+\label{sec:conc}
+
+This paper presented Cipher in Motion, a browser-based secure messenger that implements X3DH and the Double Ratchet with standard primitives and makes each step of them visible. Every design decision traces back to a finding in the surveyed literature: signed prekeys answer the MITM weakness of unauthenticated ECDHE and the online-only limitation of PGP-wrapped DH; identity-bound associated data answers the UKS attack found in TextSecure; and per-message keys with erasure, a bounded skipped-key store and DH ratchet steps deliver forward secrecy, tolerance of late messages and post-compromise healing. The test suite confirms these properties, and the measurements show they cost about a quarter of a millisecond per message.
+
+Future work includes persistent and non-extractable key storage, signed-prekey rotation and prekey replenishment, the X25519/Ed25519 curves once uniformly supported, a post-quantum hybrid handshake such as PQXDH~\cite{b17}, group messaging based on MLS~\cite{b18}, and formal verification of the handshake with a tool such as ProVerif or Tamarin, following the analysis of Cohn-Gordon et al.~\cite{b19}.
+
+\section*{Acknowledgment}
+
+The authors thank the Amrita School of Computing, Amrita Vishwa Vidyapeetham, Bengaluru, for providing the facilities and support for this work.
+
+\begin{thebibliography}{00}
+  \bibitem{b1} T. Frosch, C. Mainka, C. Bader, F. Bergsma, J. Schwenk, and T. Holz, ``How secure is TextSecure?,'' in \textit{Proc. IEEE European Symp. Security and Privacy (EuroS\&P)}, 2016, pp. 457--472.
+  \bibitem{b2} A. Afzal \textit{et al.}, ``Encrypted network traffic analysis of secure instant messaging application: A case study of Signal messenger app,'' \textit{Applied Sciences}, vol. 11, no. 17, 2021.
+  \bibitem{b3} Ab Halim \textit{et al.}, ``SAKTI\textcopyright: Secured chatting tool through forward secrecy,'' \textit{J. Adv. Res. Appl. Sci. Eng. Technol.}, vol. 49, no. 1, pp. 54--62, 2025.
+  \bibitem{b4} Y. Shen, ``End-to-end encrypted messaging based on PGP with forward secrecy,'' \textit{J. Phys.: Conf. Ser.}, vol. 1873, 012031, 2021.
+  \bibitem{b5} N. Unger, S. Dechand, J. Bonneau, S. Fahl, H. Perl, I. Goldberg, and M. Smith, ``SoK: Secure messaging,'' in \textit{Proc. IEEE Symp. Security and Privacy (S\&P)}, 2015, pp. 232--249.
+  \bibitem{b6} Afreen and Ivaturi, ``A systematic literature review on end-to-end cryptographic protocols in secure messaging,'' 2025.
+  \bibitem{b7} R. Canetti, S. Halevi, and J. Katz, ``A forward-secure public-key encryption scheme,'' in \textit{Advances in Cryptology -- EUROCRYPT 2003}, LNCS 2656, Springer, 2003, pp. 255--271.
+  \bibitem{b8} A. R. Onik, J. Brown, C. Walker, and I. Baggili, ``A systematic literature review of secure instant messaging applications from a digital forensics perspective,'' \textit{ACM Computing Surveys}, vol. 57, no. 9, pp. 1--36, 2025.
+  \bibitem{b9} J. Wei, X. Chen, J. Ma, X. Hu, and K. Ren, ``Communication-efficient and fine-grained forward-secure asynchronous messaging,'' \textit{IEEE/ACM Trans. Netw.}, vol. 29, no. 5, pp. 2242--2253, 2021.
+  \bibitem{b10} M. D. Green and I. Miers, ``Forward secure asynchronous messaging from puncturable encryption,'' in \textit{Proc. IEEE Symp. Security and Privacy (S\&P)}, 2015, pp. 305--320.
+  \bibitem{b11} Adebayo, ``End-to-end secure messaging with perfect forward secrecy in the Java Cryptography Architecture,'' 2025.
+  \bibitem{b12} M. Marlinspike and T. Perrin, ``The X3DH key agreement protocol,'' Signal Foundation, Rev. 1, 2016.
+  \bibitem{b13} T. Perrin and M. Marlinspike, ``The Double Ratchet algorithm,'' Signal Foundation, Rev. 1, 2016.
+  \bibitem{b14} W3C, ``Web Cryptography API,'' W3C Recommendation, 2017.
+  \bibitem{b15} H. Krawczyk and P. Eronen, ``HMAC-based extract-and-expand key derivation function (HKDF),'' RFC 5869, IETF, 2010.
+  \bibitem{b16} M. Dworkin, ``Recommendation for block cipher modes of operation: Galois/Counter Mode (GCM) and GMAC,'' NIST SP 800-38D, 2007.
+  \bibitem{b17} E. Kret and R. Schmidt, ``The PQXDH key agreement protocol,'' Signal Foundation, 2023.
+  \bibitem{b18} R. Barnes, B. Beurdouche, R. Robert, J. Millican, E. Omara, and K. Cohn-Gordon, ``The Messaging Layer Security (MLS) protocol,'' RFC 9420, IETF, 2023.
+  \bibitem{b19} K. Cohn-Gordon, C. Cremers, B. Dowling, L. Garratt, and D. Stebila, ``A formal security analysis of the Signal messaging protocol,'' in \textit{Proc. IEEE European Symp. Security and Privacy (EuroS\&P)}, 2017, pp. 451--466.
+\end{thebibliography}
+
+\end{document}

@@ -30,7 +30,7 @@ export type Envelope = {
   wireBytes: number;
 };
 
-type StoredBundle = {
+export type StoredBundle = {
   owner: UserId;
   identity: PreKeyBundle["identity"];
   signedPreKey: PreKeyBundle["signedPreKey"];
@@ -72,6 +72,11 @@ export class PreKeyServer {
     return this.bundles.get(user)?.oneTimePreKeys.length ?? 0;
   }
 }
+
+/** Anywhere a device can fetch someone's prekey bundle from: the in-page server or the network relay. */
+export type BundleSource = {
+  fetch(user: UserId): { bundle: PreKeyBundle; owner: UserId } | Promise<{ bundle: PreKeyBundle; owner: UserId }>;
+};
 
 export type TrustStatus = "tofu" | "verified" | "changed";
 
@@ -176,7 +181,7 @@ export class Device {
   }
 
   async send(
-    server: PreKeyServer,
+    server: BundleSource,
     to: UserId,
     plaintext: string,
     options: { padded?: boolean; trace?: Trace } = {}
@@ -187,7 +192,7 @@ export class Device {
     }
     let session = this.sessions.get(to);
     if (!session) {
-      const { bundle, owner } = server.fetch(to);
+      const { bundle, owner } = await server.fetch(to);
       const x3dh = await initiateX3dh(this.identity, bundle, to.charAt(0).toUpperCase() + to.slice(1), options.trace, this.log);
       this.checkTrust(to, x3dh.remoteFingerprint, x3dh.remoteFingerprintBytes, true);
       session = {

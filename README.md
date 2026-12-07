@@ -23,6 +23,14 @@ Two parties, Alice and Bob, run a real X3DH handshake and a full Double Ratchet 
   - **Seize Bob's phone**: an attacker copies Bob's current ratchet state. Every earlier delivered message stays unreadable (forward secrecy); the next messages on the stolen chain are readable; after one round trip with fresh DH keys the attacker is locked out again (post-compromise healing).
 - Session inspector: ratchet counters, root/chain key previews, stored late keys, one-time prekeys left on the server, and logs of every key created and erased.
 
+Every action in Chat Mode is narrated in a "What just happened" box: what the app did, why it matters, and what to try next.
+
+**Two Devices**: a real chat between two phones or laptops on the same Wi-Fi
+- One device starts a chat and becomes Alice; the other enters the 4-letter code (or opens the join link) and becomes Bob.
+- Each device generates and keeps its own private keys. The relay (a route in this app, `app/api/relay`) only stores public prekey bundles and forwards ciphertext; a "What the server sees" panel shows its full log.
+- Safety numbers appear on both screens to compare side by side. Reloading a page gives that device new keys, like a reinstall, and the other side gets a key-change warning.
+- "Hold (send later)" locks a message now and sends it later, to show out-of-order delivery across devices.
+
 **Key Gen Process**: a 22-step protocol trace from one real run with fresh keys
 - Identity generation, signed prekey upload, prekey verification, ephemeral key, the four X3DH DH outputs, HKDF, ratchet initialisation, encryption, Bob's side of X3DH, one-time-prekey erasure, decryption, a DH ratchet step.
 - Four attacks that must fail: tampered signed prekey, flipped ciphertext bit, identity re-labelling (unknown key-share), and replay of the first message.
@@ -56,10 +64,21 @@ npm run dev
 
 Open [http://localhost:3000](http://localhost:3000).
 
+### Two devices on the same Wi-Fi
+
+```bash
+npm run lan
+```
+
+This prints `https://<your-ip>:3443` addresses. Open one on both devices. Browsers only enable Web Crypto on secure pages, so a phone opening plain `http://192.168.x.x` gets no crypto; `npm run lan` makes a self-signed certificate for this machine's network addresses (in `certificates/`, gitignored) and serves over HTTPS. Each device shows a certificate warning once: choose Advanced → Proceed.
+
+Next.js allows one dev server per project folder, so stop `npm run dev` before running `npm run lan`. If the other device can't connect, check that both are on the same network and that no firewall blocks port 3443.
+
 ## Scripts
 
 ```bash
 npm run dev    # Development server
+npm run lan    # HTTPS dev server reachable from other devices on the Wi-Fi
 npm run build  # Production build
 npm run start  # Serve the production build
 npm run lint   # TypeScript type check
@@ -67,6 +86,11 @@ npm test       # Protocol unit tests (node:test via tsx)
 ```
 
 The test suite (`tests/protocol.test.ts`) covers the PLAN.md test plan and more: identity certificates, signed-prekey tampering, matching X3DH secrets, one-time prekey consumption and replay, HKDF separation, two-way messaging with DH ratchet steps, ciphertext/header/AD tampering leaving state intact, out-of-order delivery, padding, forward secrecy and healing after compromise, key-change detection, and first-contact MITM detection via safety numbers.
+
+## Report and presentation
+
+- `docs/report/report.tex` and `report.pdf`: IEEE-format project report with flow diagrams (TikZ). Rebuild with `latexmk -pdf report.tex` from `docs/report/`.
+- `docs/presentation/Cipher_in_Motion.pptx`: teaching deck that follows one running example ("Meet at the lab at 6.") through every protocol step. `build_deck.py` regenerates it from the department template: `python build_deck.py <template.pptx> <out.pptx>` (needs `python-pptx`).
 
 ## Project structure
 
@@ -77,7 +101,9 @@ The test suite (`tests/protocol.test.ts`) covers the PLAN.md test plan and more:
 |   |-- layout.tsx
 |   `-- page.tsx             # Mode selector
 |-- components/
-|   |-- ChatMode.tsx         # Two-party messenger + attack lab
+|   |-- ChatMode.tsx         # Two-party messenger + attack lab (one screen)
+|   |-- TwoDeviceMode.tsx    # Real chat between two devices via the relay
+|   |-- explain.tsx          # Plain-language "what just happened" narration
 |   |-- KeyGenMode.tsx       # Protocol trace debugger
 |   `-- ui.tsx               # Shared panels, metrics, badges
 |-- lib/protocol/
@@ -86,9 +112,14 @@ The test suite (`tests/protocol.test.ts`) covers the PLAN.md test plan and more:
 |   |-- x3dh.ts              # Prekeys and the X3DH handshake
 |   |-- ratchet.ts           # Double Ratchet, skipped keys, compromise model
 |   |-- device.ts            # Per-user device, sessions, TOFU, prekey server
+|   |-- wire.ts              # JSON encoding of bundles and envelopes for the relay
 |   |-- walkthrough.ts       # Runs the protocol once for Key Gen mode
 |   `-- trace.ts             # Trace and key-event types
+|-- lib/relay/store.ts       # In-memory relay: bundles, mailboxes, server log
+|-- app/api/relay/route.ts   # Relay HTTP API used by Two Devices
+|-- scripts/lan.mjs          # Self-signed cert + HTTPS dev server for the LAN
 |-- tests/protocol.test.ts
+|-- tests/relay.test.ts
 |-- literature_survey.md
 `-- How_Secure_is_TextSecure.pdf
 ```
@@ -109,7 +140,8 @@ The test suite (`tests/protocol.test.ts`) covers the PLAN.md test plan and more:
 
 ## Limitations and future work
 
-- State is in memory in one tab; there is no real network, account system, or persistent key store.
+- Keys live in memory: reloading a page creates a new device. The relay is in memory too and forgets everything when the server restarts. There's no account system or persistent key store.
+- Two Devices uses polling (once a second), and only Alice can send the first message, which avoids two simultaneous handshakes.
 - Private keys are created extractable only so the UI can preview what gets erased; "erasure" drops references and zeroes buffers, which JavaScript can't strictly guarantee.
 - P-256 rather than X25519/Ed25519, so it is not wire-compatible with Signal.
 - Signed prekeys are never rotated, and there's no one-time prekey replenishment.
