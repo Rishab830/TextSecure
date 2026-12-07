@@ -21,11 +21,11 @@ export async function GET(request: NextRequest) {
   try {
     const params = request.nextUrl.searchParams;
     const code = normaliseCode(params.get("room"));
-    if (!params.get("role")) return Response.json({ online: roleStatus(code) });
+    if (!params.get("role")) return Response.json({ online: await roleStatus(code) });
     const role = normaliseRole(params.get("role"));
     const deviceId = String(params.get("device") ?? "");
     const after = Number(params.get("after") ?? 0) || 0;
-    return Response.json(poll(code, role, deviceId, after));
+    return Response.json(await poll(code, role, deviceId, after));
   } catch (error) {
     return fail(error);
   }
@@ -39,12 +39,12 @@ export async function POST(request: NextRequest) {
     const role = normaliseRole(body.role);
     switch (body.action) {
       case "publish":
-        publish(code, role, String(body.device ?? ""), String(body.fingerprint ?? ""), body.bundle);
+        await publish(code, role, String(body.device ?? ""), String(body.fingerprint ?? ""), body.bundle);
         return Response.json({ ok: true });
       case "fetch":
-        return Response.json({ bundle: fetchBundle(code, role, normaliseRole(body.user)) });
+        return Response.json({ bundle: await fetchBundle(code, role, normaliseRole(body.user)) });
       case "send":
-        return Response.json({ seq: post(code, role, body.envelope) });
+        return Response.json({ seq: await post(code, role, body.envelope) });
       default:
         throw new RelayError("Unknown action.");
     }
