@@ -87,6 +87,11 @@ npm test       # Protocol unit tests (node:test via tsx)
 
 The test suite (`tests/protocol.test.ts`) covers the PLAN.md test plan and more: identity certificates, signed-prekey tampering, matching X3DH secrets, one-time prekey consumption and replay, HKDF separation, two-way messaging with DH ratchet steps, ciphertext/header/AD tampering leaving state intact, out-of-order delivery, padding, forward secrecy and healing after compromise, key-change detection, and first-contact MITM detection via safety numbers.
 
+## Report and presentation
+
+- `docs/report/report.tex` and `report.pdf`: IEEE-format project report with flow diagrams (TikZ). Rebuild with `latexmk -pdf report.tex` from `docs/report/`.
+- `docs/presentation/Cipher_in_Motion.pptx`: teaching deck that follows one running example ("Meet at the lab at 6.") through every protocol step. `build_deck.py` regenerates it from the department template: `python build_deck.py <template.pptx> <out.pptx>` (needs `python-pptx`).
+
 ## Project structure
 
 ```text
